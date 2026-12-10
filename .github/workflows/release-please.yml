@@ -18,7 +18,7 @@ name: Release Please
 #
 # Behavior: merges to main accumulate Conventional Commits into a bot-maintained
 # release PR (updates packages/server/package.json version + CHANGELOG.md +
-# extra-files: plugin.json, apm.yml, AND .claude-plugin/marketplace.json — the
+# extra-files: plugin.json, .mcp.json, AND .claude-plugin/marketplace.json — the
 # marketplace pointer rides in the release PR itself, so nothing ever pushes to
 # main outside a PR and the branch-protection ruleset is naturally satisfied).
 # Merging that release PR is the single human approval point: release-please

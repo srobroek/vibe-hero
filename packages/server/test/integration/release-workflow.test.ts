@@ -103,7 +103,6 @@ describe("release pipeline workflows (spec 002, US2)", () => {
       // The workflow itself contains NO push or PR machinery after publish.
       expect(release).not.toMatch(/git push origin HEAD:main/);
       expect(release).not.toMatch(/gh pr create/);
-      expect(release).not.toMatch(/apm pack/);
     });
 
     it("F7: publish is gated on the canonical repo and non-prerelease", () => {
@@ -112,7 +111,7 @@ describe("release pipeline workflows (spec 002, US2)", () => {
     });
   });
 
-  describe("ci.yml — tests + staleness gate", () => {
+  describe("ci.yml — build + tests", () => {
     const ci = readWorkflow("ci.yml");
 
     it("runs the @vibe-hero/server test suite", () => {
@@ -128,11 +127,6 @@ describe("release pipeline workflows (spec 002, US2)", () => {
       expect(ci).toMatch(/matrix:\s*\n\s*node:\s*\[18,\s*20,\s*22\]/);
     });
 
-    it("regenerates artifacts and enforces a staleness/diff gate (FR-015)", () => {
-      expect(ci).toContain("apm pack");
-      expect(ci).toMatch(/git diff --exit-code/);
-    });
-
     it("runs on pull_request and push to main, not on tag-push triggers", () => {
       expect(ci).toMatch(/pull_request/);
       expect(ci).toMatch(/push:\s*\n\s*branches:\s*\[main\]/);
@@ -140,11 +134,6 @@ describe("release pipeline workflows (spec 002, US2)", () => {
       // Use a negative lookahead that excludes `fetch-tags:` (a checkout option)
       // so that F6's `fetch-tags: true` doesn't trip this assertion.
       expect(ci).not.toMatch(/(?<!fetch-)tags:/);
-    });
-
-    it("F6: checkout uses fetch-depth: 0 and fetch-tags: true for reproducible version resolution", () => {
-      expect(ci).toMatch(/fetch-depth:\s*0/);
-      expect(ci).toMatch(/fetch-tags:\s*true/);
     });
   });
 

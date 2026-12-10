@@ -113,14 +113,14 @@ the next resolution — fast to break, fast to fix.
 
 ## Cross-publishing to agentic-packages (fast-follow, not yet done)
 
-vibe-hero is its own marketplace from this repo (`apm marketplace add
+vibe-hero is its own marketplace from this repo (`/plugin marketplace add
 srobroek/vibe-hero`) — that is the v1 path and it ships independently. Surfacing
 the **same** plugin in `srobroek/agentic-packages` is a documented **fast-follow,
 not implemented yet** (FR-009 / OD-004).
 
 The mechanism is a **direct remote-git marketplace `source` entry** in
-agentic-packages — no stub package, no APM/npm dependency, no source copy. APM
-core supports remote git marketplace sources first-class:
+agentic-packages — no stub package, no npm dependency, no source copy. Claude Code
+supports remote git marketplace sources first-class:
 
 ```yaml
 - name: vibe-hero

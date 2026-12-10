@@ -1,4 +1,4 @@
-// Renovate config. Automerge (minor, patch, digest, lock file maintenance) waits for the CI check: build-test and staleness-gate (workflow "CI").
+// Renovate config. Automerge (minor, patch, digest, lock file maintenance) waits for the CI check: build-test (workflow "CI").
 // Majors and 0.x versions never automerge.
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",

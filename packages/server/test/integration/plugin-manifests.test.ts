@@ -3,7 +3,7 @@
  *
  * The vibe-hero Claude Code plugin is distributed via committed, generated
  * manifests at the repo root + the plugin package. This test asserts those
- * manifests have the shape Claude Code / APM expect (FR-005/008/009/010):
+ * manifests have the shape Claude Code expects (FR-005/008/009/010):
  *   - root `.claude-plugin/marketplace.json` lists the plugin by `source`
  *   - the plugin `.mcp.json` launches the published server via npx (FR-008/012)
  *   - the plugin `plugin.json` carries identity + `skills` and NO `mcpServers`
@@ -59,54 +59,23 @@ describe("distribution manifests (spec 002)", () => {
     ]);
   });
 
-  it("apm.yml MCP dependency pin matches package.json too", () => {
-    const apmText = readFileSync(
-      resolve(REPO_ROOT, "packages/vibe-hero-plugin/apm.yml"),
-      "utf8",
-    );
-    const serverPkg = readJson("packages/server/package.json") as {
-      version: string;
-    };
-    const m = apmText.match(/@vibe-hero\/server@([^\s'"#]+)/);
-    expect(m, "apm.yml must pin @vibe-hero/server@<version>").not.toBeNull();
-    expect(m?.[1]).toBe(serverPkg.version);
-  });
-
-  it("plugin.json carries identity + skills, NO mcpServers, and NO name-only deps (FR-008/010)", () => {
+  it("plugin.json carries identity + skills, NO mcpServers, and NO deps (FR-008/010)", () => {
     const plugin = readJson(
       "packages/vibe-hero-plugin/.claude-plugin/plugin.json",
     ) as Record<string, unknown>;
     expect(plugin.name).toBe("vibe-hero");
-    expect(plugin.skills).toBe("./.apm/skills");
+    expect(plugin.skills).toBe("./skills");
     // MCP must be declared in .mcp.json ONLY — a duplicate mcpServers block in
     // plugin.json causes a conflicting same-name registration and breaks the plugin.
     expect(plugin.mcpServers, "plugin.json must NOT carry mcpServers (use .mcp.json)").toBeUndefined();
-    // The standalone plugin must not carry APM `dependencies` (the agentic-packages
-    // name-only `{name:...}` bug only affects bundle packages with first-party deps).
     expect(plugin.dependencies).toBeUndefined();
-    // Defensive: if a `dependencies` array ever appears, every entry must carry a
-    // real source field (git/path/registry), never the bare `{name}` form that
-    // apm's parse_from_dict rejects. (`author.{name}` is fine — only deps matter.)
-    const deps = (plugin as { dependencies?: unknown }).dependencies;
-    if (Array.isArray(deps)) {
-      for (const d of deps as Array<Record<string, unknown>>) {
-        const keys = Object.keys(d);
-        const hasSource = "git" in d || "path" in d || "registry" in d;
-        expect(
-          keys.length === 1 && keys[0] === "name",
-          "dependency must not be a bare {name} entry (needs git/path/registry)",
-        ).toBe(false);
-        expect(hasSource, "dependency must declare a source").toBe(true);
-      }
-    }
   });
 
   it("ships a Claude-discoverable hooks/hooks.json that uses ${CLAUDE_PLUGIN_ROOT} (FR-007)", () => {
-    // Claude Code discovers plugin hooks at `hooks/hooks.json` (NOT APM's
-    // `.apm/hooks/` source). The command MUST use `${CLAUDE_PLUGIN_ROOT}` — the
+    // Claude Code discovers plugin hooks at `hooks/hooks.json`. The command MUST use `${CLAUDE_PLUGIN_ROOT}` — the
     // token the NATIVE Claude Code plugin loader substitutes for the install
-    // path. (`${PLUGIN_ROOT}` is the APM-only token; under `claude plugin
-    // install` it stays unexpanded, so the command resolves to `/hooks/...` and
+    // path. (a bare `${PLUGIN_ROOT}` stays unexpanded under `claude plugin
+    // install`, so the command resolves to `/hooks/...` and
     // the UserPromptSubmit hook fails with a non-blocking error — observed in
     // the wild with the old Stop hook.)
     const hooks = readJson("packages/vibe-hero-plugin/hooks/hooks.json") as {
@@ -127,7 +96,7 @@ describe("distribution manifests (spec 002)", () => {
     expect(readFileSync(script, "utf8").length).toBeGreaterThan(0);
   });
 
-  it("the four skills are present under the plugin's .apm/skills", () => {
+  it("the four skills are present under the plugin's skills", () => {
     for (const skill of [
       "vibe-hero-setup",
       "vibe-hero-quiz",
@@ -137,7 +106,7 @@ describe("distribution manifests (spec 002)", () => {
       const md = readFileSync(
         resolve(
           REPO_ROOT,
-          "packages/vibe-hero-plugin/.apm/skills",
+          "packages/vibe-hero-plugin/skills",
           skill,
           "SKILL.md",
         ),

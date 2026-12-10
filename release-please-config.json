@@ -21,10 +21,6 @@
           "jsonpath": "$.version"
         },
         {
-          "type": "generic",
-          "path": "/packages/vibe-hero-plugin/apm.yml"
-        },
-        {
           "type": "json",
           "path": "/packages/vibe-hero-plugin/.mcp.json",
           "jsonpath": "$.mcpServers[\"vibe-hero\"].args[1]"

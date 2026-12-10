@@ -5,19 +5,12 @@ machine-verifiable invariants are spelled out here and enforced by
 `packages/server/test/integration/release-workflow.test.ts` (which reads these
 YAML files and asserts the safety properties below).
 
-## `ci.yml` — build, test, staleness gate
+## `ci.yml` — build, test
 
 - Runs on every `pull_request` and on `push` to `main` (never on tags).
 - Sets up pnpm + Node 20, `pnpm install --frozen-lockfile`.
 - Builds and tests `@vibe-hero/server` (the full suite — spec-001 behavior +
   packaging + plugin-manifest + release-workflow tests).
-- **Artifact staleness gate (FR-010/015, SC-008):** installs `apm`, regenerates
-  the marketplace artifact with `apm pack --marketplace claude`, runs the
-  `--check-versions` release gate, and then `git diff --exit-code` to fail the
-  build if the committed generated artifacts (root
-  `.claude-plugin/marketplace.json`) differ from what regenerates. `build/` and
-  `packages/vibe-hero-plugin/build/` are gitignored, so the bundle staging output
-  never dirties the tree — only the in-tree marketplace output is compared.
 
 ## `release-please.yml` — release-PR gate (single-package)
 

@@ -1,6 +1,6 @@
 # Lint first-party source only. The .specify/, .claude/, .agents/, .codex/
 # trees plus the generated root steering files (CLAUDE.md, AGENTS.md) are
-# produced by APM + SpecKit (apm compile / apm install / specify); reformatting
+# produced by SpecKit (specify); reformatting
 # or typo-fixing those vendored artifacts only creates drift from upstream
 # (e.g. typos flags hex Build IDs). specs/ holds prose specs that need not pass
 # code hooks.

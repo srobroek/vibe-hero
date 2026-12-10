@@ -46,7 +46,7 @@ No eslint/biome config exists in the repo — tsconfig strict mode is the only l
 ## Detail — top findings
 
 ### 1. SERVER_VERSION drift — `src/index.ts:51`
-- **Smell:** hardcoded `"0.1.0"` while `package.json` is `0.12.0`; advertised in the MCP handshake to every host. `test/integration/version-sync.test.ts` checks plugin.json/apm.yml/marketplace.json but not this constant.
+- **Smell:** hardcoded `"0.1.0"` while `package.json` is `0.12.0`; advertised in the MCP handshake to every host. `test/integration/version-sync.test.ts` checks plugin.json/marketplace.json but not this constant.
 - **Recommended:** read from package.json at build time (or add `SERVER_VERSION` to the version-sync test so release-please bumps can't miss it).
 - **Adversarial note:** confirmed high — "a real bug — the server misidentifies itself."
 

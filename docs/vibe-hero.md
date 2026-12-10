@@ -78,7 +78,7 @@ packages/vibe-hero-plugin/   The Claude Code plugin (the distribution unit)
   .mcp.json                  launches @vibe-hero/server via npx
   hooks/hooks.json           Stop hook registration (${CLAUDE_PLUGIN_ROOT})
   hooks/claude-code/         stop-offer.sh — surfaces end-of-work quiz offers
-  .apm/skills/               the four skills (setup, quiz, status, learn)
+  skills/                    the four skills (setup, quiz, status, learn)
 ```
 
 ## Setup

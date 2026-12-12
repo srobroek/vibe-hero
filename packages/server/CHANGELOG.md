@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/srobroek/vibe-hero/compare/v0.17.0...v0.17.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update dependency zod to v4 [security] ([#77](https://github.com/srobroek/vibe-hero/issues/77)) ([991d17c](https://github.com/srobroek/vibe-hero/commit/991d17c1870b7e3e005bd4d45accef96099d9447))
+
 ## [0.17.0](https://github.com/srobroek/vibe-hero/compare/v0.16.0...v0.17.0) (2026-07-08)
 
 

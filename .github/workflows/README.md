@@ -1,16 +1,34 @@
 # GitHub Actions workflows (vibe-hero distribution, spec 002 / US2)
 
 Three workflows implement the release pipeline. The design intent and the
-machine-verifiable invariants are spelled out here and enforced by
-`packages/server/test/integration/release-workflow.test.ts` (which reads these
-YAML files and asserts the safety properties below).
+machine-verifiable invariants are spelled out here. The release-workflow
+safety properties are enforced by
+`packages/server/test/integration/release-workflow.test.ts`.
 
 ## `ci.yml` — build, test
 
-- Runs on every `pull_request` and on `push` to `main` (never on tags).
-- Sets up pnpm + Node 20, `pnpm install --frozen-lockfile`.
-- Builds and tests `@vibe-hero/server` (the full suite — spec-001 behavior +
-  packaging + plugin-manifest + release-workflow tests).
+- Runs on every `pull_request`, in the merge queue (`merge_group`), on `push` to
+  `main` (never on tags), nightly (`schedule`) and on `workflow_dispatch`.
+- One job: `setup-ci` (Node 22 and pnpm 10, pinned in `mise.toml`, plus the pnpm
+  install), a single `pnpm --filter @vibe-hero/server build`, then the Vitest suite
+  through the shared `actions/test`. The packaging tests reuse that build
+  (`VIBE_HERO_DIST_PREBUILT=1`) and build it themselves when the variable is unset.
+- A pull request runs only the tests Vitest `--changed` selects, and only when every
+  changed path is a test file Vitest includes (`packages/server/vitest.config.ts`),
+  TypeScript under `packages/server/src`, or a known non-input (docs, specs, markdown).
+  A source change also runs the packaging tests, which exercise the built `dist/`. Any
+  other path (a lockfile, for one) runs the whole suite. A source change or any other
+  path also smoke-tests the built server on Node 18 and 20 (the compatibility checks);
+  a PR that changes only test files or known non-inputs skips them.
+- A release-please PR (head branch `release-please--*`) checks out its exact head commit,
+  runs the whole suite on Node 22 and 20, and both smokes.
+- Merge queue, `main`, nightly and manual runs do the same: the whole suite on Node 22,
+  then on Node 20 (same build), then the built-server smoke test
+  (`packages/server/scripts/smoke-built-cli.mjs`: MCP handshake, `get-offer` and the
+  offline bundled catalog, with the tool count and offer shape the packaging tests
+  assert) on Node 18 and 20. The server declares `engines.node: >=18`, but the locked
+  Vitest needs Node 20.19 or newer (`pnpm-lock.yaml`), so Node 18 gets the smoke test only.
+- The required check is `ci-gate / verdict`.
 
 ## `release-please.yml` — release-PR gate (single-package)
 

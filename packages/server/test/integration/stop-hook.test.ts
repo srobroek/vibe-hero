@@ -15,7 +15,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { chmod, readFile, rm, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -54,6 +54,7 @@ interface RunResult {
 /**
  * Run the hook with the given payload, VIBE_HERO_HOME set to a tmp dir, and
  * CLAUDE_PLUGIN_ROOT pointing at the plugin package so _lib.sh can be sourced.
+ * PATH starts with the recording `node` and `npx` stubs (see installLaunchStubs).
  */
 function runHook(
   payload: string,
@@ -65,6 +66,7 @@ function runHook(
       ...(process.env as Record<string, string>),
       CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
       VIBE_HERO_HOME: vibeHeroHome,
+      PATH: `${stubBin}${path.delimiter}${process.env.PATH ?? ""}`,
       ...extraEnv,
     };
     const child = execFile(
@@ -133,62 +135,50 @@ async function writeCacheFile(
 // ---------------------------------------------------------------------------
 
 let testHome: string;
+/** Directory first on the hook's PATH, holding recording `node` and `npx` stubs. */
+let stubBin: string;
+/** The stubs append their name here when launched. */
+let launchLog: string;
+
+/**
+ * The hook must never launch `node` or `npx` on a prompt (specs/002-distribution/spec.md:121).
+ * Each stub records its name in launchLog and exits 0; afterEach asserts the log is empty.
+ */
+async function installLaunchStubs(dir: string): Promise<void> {
+  stubBin = path.join(dir, "stub-bin");
+  launchLog = path.join(dir, "launched.log");
+  await mkdir(stubBin, { recursive: true });
+  for (const name of ["node", "npx"]) {
+    const stub = path.join(stubBin, name);
+    await writeFile(stub, `#!/bin/sh\necho ${name} >> "${launchLog}"\nexit 0\n`, "utf8");
+    await chmod(stub, 0o755);
+  }
+}
 
 beforeEach(async () => {
   testHome = await mkdtemp(path.join(tmpdir(), "vh-hook-"));
+  await installLaunchStubs(testHome);
 });
 
 afterEach(async () => {
+  const launched = existsSync(launchLog) ? await readFile(launchLog, "utf8") : "";
   await rm(testHome, { recursive: true, force: true });
+  expect(launched, "the hook launched node or npx").toBe("");
 });
 
 // ---------------------------------------------------------------------------
-// Static contract checks — these verify what the script DOES (relay contract),
-// and what buildOfferContext emits (the context contract lives in armCache.ts).
+// Static contract checks — the dev and plugin hook copies stay identical, and
+// what buildOfferContext emits (the context contract lives in armCache.ts).
+// The relay behaviour itself is checked by running the hook below.
 // ---------------------------------------------------------------------------
 
 describe("Prompt-offer hook — static contract", () => {
-  let scriptBody = "";
-
-  beforeEach(async () => {
-    scriptBody = await readFile(PLUGIN_HOOK, "utf8");
-  });
-
   it("dev-source and plugin copy are byte-identical", async () => {
     const DEV_HOOK = path.join(REPO_ROOT, "hooks", "claude-code", "prompt-offer.sh");
     expect(existsSync(DEV_HOOK), "dev-source hook must exist under repo hooks/").toBe(true);
     const dev = await readFile(DEV_HOOK, "utf8");
     const plugin = await readFile(PLUGIN_HOOK, "utf8");
     expect(plugin).toBe(dev);
-  });
-
-  it("does NOT invoke npx or node in the script body (non-comment lines)", () => {
-    const code = scriptBody
-      .split("\n")
-      .filter((line) => !/^\s*#/.test(line))
-      .join("\n");
-    expect(code).not.toMatch(/\bnpx\b/);
-    expect(code).not.toMatch(/\bnode\s/);
-    expect(code).not.toMatch(/dist\/cli/);
-    expect(code).not.toMatch(/@vibe-hero\/server/);
-  });
-
-  it("reads from the arm cache file (vibe-hero-offer-)", () => {
-    expect(scriptBody).toMatch(/vibe-hero-offer-/);
-    expect(scriptBody).toMatch(/cache_file/);
-  });
-
-  it("hookEventName is UserPromptSubmit (not Stop)", () => {
-    expect(scriptBody).toMatch(/UserPromptSubmit/);
-    expect(scriptBody).not.toMatch(/hookEventName.*Stop/);
-  });
-
-  it("verifies embedded sessionId against stdin session_id", () => {
-    expect(scriptBody).toMatch(/cached_session/);
-  });
-
-  it("reads the context field from the cache (dumb relay)", () => {
-    expect(scriptBody).toMatch(/\bcontext\b/);
   });
 
   // Contract lives in buildOfferContext (armCache.ts) — verify it here.

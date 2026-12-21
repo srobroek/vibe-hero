@@ -339,3 +339,6 @@ archive/
 .specify/templates/
 .specify/workflows/
 .specify/memory/
+
+# Task remote Taskfile cache
+.task/

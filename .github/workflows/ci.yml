@@ -5,10 +5,13 @@
 #
 # The gate is "ci-gate / verdict".
 #
-# Pull requests build once on Node 22 and run only the tests a change can affect: Vitest
-# `--changed` follows imports. Any changed path that is not test code or a known non-input
-# (docs, specs, markdown) runs the whole suite, because the suite also reads content, hooks,
-# plugin manifests, workflows and the built dist/ without importing them.
+# Pull requests build once on Node 22 and run only the tests a change can affect. Vitest
+# `--changed` follows imports. Only three kinds of path narrow the run: test files that Vitest
+# includes (packages/server/vitest.config.ts), TypeScript under packages/server/src (the
+# import-affected tests, plus the packaging suite, which runs the built dist/), and known
+# non-inputs (docs, specs, markdown). Any other changed path runs the whole suite, because the
+# suite also reads content, hooks, plugin manifests, workflows and fixtures without importing them.
+# A release-please PR tests its exact head commit, runs the whole suite and both smokes.
 # The merge queue, pushes to main, the weekly schedule and manual runs run the whole suite on
 # Node 22, then smoke-test the built server on Node 18 and 20. The server declares
 # `engines.node: >=18`, but the locked Vitest needs a newer Node, so Vitest runs on Node 22 only.
@@ -43,8 +46,10 @@ jobs:
       contents: read
     steps:
       # Full history: Vitest --changed needs the PR's base commit.
+      # A release-please PR is certified on its exact head commit, not the merge ref.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.sha || '' }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -54,18 +59,26 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          # Test code is covered by Vitest's import graph, and the paths below feed no test.
-          # Any other changed path, a new or an unknown one, runs the whole suite.
+          # Known paths narrow the run; any other changed path, new or unknown, runs the whole suite.
           # --no-renames lists both sides of a rename.
+          scope() { echo "affected=$1" >> "$GITHUB_OUTPUT"; echo "packaging=$2" >> "$GITHUB_OUTPUT"; echo "$3"; }
+          case "$HEAD_REF" in
+            release-please--*) scope off false "Release PR: running the whole suite."; exit 0 ;;
+          esac
           changed=$(git diff --name-only --no-renames "$BASE_SHA"...HEAD)
-          other=$(grep -vE '^(docs|specs|\.specify)/|^[A-Za-z]+\.md$|^LICENSE$|^packages/server/(README|CHANGELOG)\.md$|^packages/server/test/' <<< "$changed" || true)
+          # Test files Vitest runs (packages/server/vitest.config.ts include), and paths that feed no test.
+          test_files='^packages/server/test/(unit|integration|e2e)/.*\.test\.ts$'
+          non_inputs='^(docs|specs|\.specify)/|^[A-Za-z]+\.md$|^LICENSE$|^packages/server/(README|CHANGELOG)\.md$'
+          source_files='^packages/server/src/.*\.ts$'
+          other=$(grep -vE "$test_files|$non_inputs|$source_files" <<< "$changed" || true)
           if [ -n "$other" ]; then
-            echo "affected=off" >> "$GITHUB_OUTPUT"
-            echo "A changed path feeds tests outside the import graph: running the whole suite."
+            scope off false "A changed path feeds tests outside the import graph: running the whole suite."
+          elif grep -qE "$source_files" <<< "$changed"; then
+            scope auto true "Source changed: running the import-affected tests and the packaging tests."
           else
-            echo "affected=auto" >> "$GITHUB_OUTPUT"
-            echo "Only test code or non-inputs changed: running the tests Vitest --changed selects."
+            scope auto false "Only test files or non-inputs changed: running the tests Vitest --changed selects."
           fi
 
       - uses: sjors-agentic/ci-workflows/actions/setup-ci@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
@@ -87,13 +100,26 @@ jobs:
           # actions/test turns this off on merge_group, push, schedule and dispatch.
           affected: ${{ steps.scope.outputs.affected || 'off' }}
 
+      # The packaging suite runs the built dist/, which --changed cannot trace through imports.
+      - name: Test the built package
+        if: ${{ steps.scope.outputs.packaging == 'true' }}
+        uses: sjors-agentic/ci-workflows/actions/test@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
+        env:
+          VIBE_HERO_DIST_PREBUILT: "1"
+        with:
+          runner: vitest
+          command: pnpm exec vitest run test/integration/packaging.test.ts
+          working-directory: packages/server
+          name: vitest-packaging
+          affected: "off"
+
       # The built product on the Node floor and the middle LTS, where Vitest cannot run.
       - name: Smoke-test the built server on Node 18
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
         run: mise exec node@18.20.8 -- node packages/server/scripts/smoke-built-cli.mjs
 
       - name: Smoke-test the built server on Node 20
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
         run: mise exec node@20.20.2 -- node packages/server/scripts/smoke-built-cli.mjs
 
   # The gate job. It fails on a draft PR and unless every job above succeeded.

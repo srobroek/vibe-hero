@@ -6,8 +6,10 @@
  * builds once and runs this script under Node 18 and 20 with `mise exec`.
  * It exercises the shipped artifact the way `npx` does:
  *
- *   1. MCP handshake  — spawn `dist/cli/index.js`, `initialize` + `tools/list`.
- *   2. CLI one-shot   — `get-offer` prints one JSON line and exits 0.
+ *   1. MCP handshake  — spawn `dist/cli/index.js`, `initialize` + `tools/list`
+ *                       returns exactly EXPECTED_TOOL_COUNT tools.
+ *   2. CLI one-shot   — `get-offer` prints one JSON object with an `offer` or
+ *                       `suppressed` key and exits 0.
  *   3. Offline catalog — built `loadBundledCatalog` returns >=3 topics, 0 errors.
  *
  * Prerequisite: `pnpm --filter @vibe-hero/server build` (dist/ exists).
@@ -30,6 +32,9 @@ const execFileAsync = promisify(execFile);
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cliDist = join(pkgRoot, "dist", "cli", "index.js");
 const bundledDist = join(pkgRoot, "dist", "catalog", "bundled", "index.js");
+
+/** Expected MCP tool count; keep equal to EXPECTED_TOOL_COUNT in test/integration/packaging.test.ts. */
+const EXPECTED_TOOL_COUNT = 12;
 
 /** Minimum number of bundled topics the shipped catalog must hold. */
 const MIN_BUNDLED_TOPICS = 3;
@@ -57,7 +62,9 @@ try {
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
-    if (tools.length === 0) fail("tools/list returned no tools");
+    if (tools.length !== EXPECTED_TOOL_COUNT) {
+      fail(`tools/list returned ${tools.length} tools, expected ${EXPECTED_TOOL_COUNT}`);
+    }
     console.log(`smoke-built-cli: MCP handshake ok, ${tools.length} tools`);
   } finally {
     await client.close().catch(() => undefined);
@@ -72,7 +79,14 @@ try {
   );
   const lines = stdout.trim().split("\n").filter((l) => l.length > 0);
   if (lines.length !== 1) fail(`get-offer printed ${lines.length} lines, expected 1`);
-  JSON.parse(lines[0]);
+  const parsed = JSON.parse(lines[0]);
+  // A null or array would pass "valid JSON"; the offer shape is an object with offer or suppressed.
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    fail("get-offer did not print a JSON object");
+  }
+  if (!("offer" in parsed) && !("suppressed" in parsed)) {
+    fail("get-offer output has neither an `offer` nor a `suppressed` key");
+  }
   console.log("smoke-built-cli: get-offer ok");
 
   // 3. Offline bundled catalog, loaded from dist.

@@ -15,7 +15,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { chmod, readFile, rm, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -54,6 +54,7 @@ interface RunResult {
 /**
  * Run the hook with the given payload, VIBE_HERO_HOME set to a tmp dir, and
  * CLAUDE_PLUGIN_ROOT pointing at the plugin package so _lib.sh can be sourced.
+ * PATH starts with the recording `node` and `npx` stubs (see installLaunchStubs).
  */
 function runHook(
   payload: string,
@@ -65,6 +66,7 @@ function runHook(
       ...(process.env as Record<string, string>),
       CLAUDE_PLUGIN_ROOT: PLUGIN_ROOT,
       VIBE_HERO_HOME: vibeHeroHome,
+      PATH: `${stubBin}${path.delimiter}${process.env.PATH ?? ""}`,
       ...extraEnv,
     };
     const child = execFile(
@@ -133,13 +135,35 @@ async function writeCacheFile(
 // ---------------------------------------------------------------------------
 
 let testHome: string;
+/** Directory first on the hook's PATH, holding recording `node` and `npx` stubs. */
+let stubBin: string;
+/** The stubs append their name here when launched. */
+let launchLog: string;
+
+/**
+ * The hook must never launch `node` or `npx` on a prompt (specs/002-distribution/spec.md:121).
+ * Each stub records its name in launchLog and exits 0; afterEach asserts the log is empty.
+ */
+async function installLaunchStubs(dir: string): Promise<void> {
+  stubBin = path.join(dir, "stub-bin");
+  launchLog = path.join(dir, "launched.log");
+  await mkdir(stubBin, { recursive: true });
+  for (const name of ["node", "npx"]) {
+    const stub = path.join(stubBin, name);
+    await writeFile(stub, `#!/bin/sh\necho ${name} >> "${launchLog}"\nexit 0\n`, "utf8");
+    await chmod(stub, 0o755);
+  }
+}
 
 beforeEach(async () => {
   testHome = await mkdtemp(path.join(tmpdir(), "vh-hook-"));
+  await installLaunchStubs(testHome);
 });
 
 afterEach(async () => {
+  const launched = existsSync(launchLog) ? await readFile(launchLog, "utf8") : "";
   await rm(testHome, { recursive: true, force: true });
+  expect(launched, "the hook launched node or npx").toBe("");
 });
 
 // ---------------------------------------------------------------------------

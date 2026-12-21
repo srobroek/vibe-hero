@@ -14,11 +14,16 @@ safety properties are enforced by
   through the shared `actions/test`. The packaging tests reuse that build
   (`VIBE_HERO_DIST_PREBUILT=1`) and build it themselves when the variable is unset.
 - A pull request runs only the tests Vitest `--changed` selects, and only when every
-  changed path is test code or a known non-input (docs, specs, markdown). Any other
-  path runs the whole suite.
+  changed path is a test file Vitest includes (`packages/server/vitest.config.ts`),
+  TypeScript under `packages/server/src`, or a known non-input (docs, specs, markdown).
+  A source change also runs the packaging tests, which exercise the built `dist/`. Any
+  other path runs the whole suite.
+- A release-please PR (head branch `release-please--*`) checks out its exact head commit,
+  runs the whole suite and both smokes.
 - Merge queue, `main`, nightly and manual runs run the whole suite, then smoke-test the
   built server (`packages/server/scripts/smoke-built-cli.mjs`: MCP handshake, `get-offer`
-  and the offline bundled catalog) on Node 18 and 20. The server declares
+  and the offline bundled catalog, with the tool count and offer shape the packaging tests
+  assert) on Node 18 and 20. The server declares
   `engines.node: >=18`, but the locked Vitest needs a newer Node.
 - The required check is `ci-gate / verdict`.
 

@@ -13,7 +13,7 @@
 # suite also reads content, hooks, plugin manifests, workflows and fixtures without importing them.
 # A source or unknown-path PR (a lockfile, for one) also smoke-tests the built server on Node 18 and 20.
 # A release-please PR tests its exact head commit and runs the whole suite on Node 22 and 20, then
-# the smokes on Node 18 and 20. The merge queue, pushes to main, the weekly schedule and manual runs do
+# the smokes on Node 18 and 20. The merge queue, pushes to main, the daily schedule and manual runs do
 # the same. The server declares `engines.node: >=18`, but the locked Vitest needs Node 20.19 or newer
 # (pnpm-lock.yaml), so Node 18 gets the smoke test only and Node 20 gets the suite and the smoke test.
 name: CI
@@ -60,15 +60,16 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_REF: ${{ github.head_ref }}
+          # Same expression as the checkout ref above, so both decide a release PR alike.
+          IS_RELEASE_PR: ${{ startsWith(github.head_ref, 'release-please--') }}
         run: |
           # Known paths narrow the run; any other changed path, new or unknown, runs the whole suite.
           # --no-renames lists both sides of a rename.
           # compat=true also smoke-tests the built server on Node 18 and 20.
           scope() { printf 'affected=%s\npackaging=%s\ncompat=%s\n' "$1" "$2" "$3" >> "$GITHUB_OUTPUT"; echo "$4"; }
-          case "$HEAD_REF" in
-            release-please--*) scope off false true "Release PR: running the whole suite and the compatibility checks."; exit 0 ;;
-          esac
+          if [ "$IS_RELEASE_PR" = true ]; then
+            scope off false true "Release PR: running the whole suite and the compatibility checks."; exit 0
+          fi
           changed=$(git diff --name-only --no-renames "$BASE_SHA"...HEAD)
           # Test files Vitest runs (packages/server/vitest.config.ts include), and paths that feed no test.
           test_files='^packages/server/test/(unit|integration|e2e)/.*\.test\.ts$'

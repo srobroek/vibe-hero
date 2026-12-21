@@ -39,7 +39,7 @@ tasks:
           VIBE_HERO_DIST_PREBUILT: '1'
 
   smoke:
-    desc: Run the built server on Node 18 and 20, which Vitest cannot run on (what the merge queue runs).
+    desc: Smoke-test the built server on Node 18 and 20 (Node 18 cannot run Vitest; CI also runs the suite on Node 20).
     cmds:
       - task: build
       - mise exec node@18.20.8 -- node packages/server/scripts/smoke-built-cli.mjs

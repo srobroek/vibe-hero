@@ -11,10 +11,11 @@
 # import-affected tests, plus the packaging suite, which runs the built dist/), and known
 # non-inputs (docs, specs, markdown). Any other changed path runs the whole suite, because the
 # suite also reads content, hooks, plugin manifests, workflows and fixtures without importing them.
-# A release-please PR tests its exact head commit, runs the whole suite and both smokes.
-# The merge queue, pushes to main, the weekly schedule and manual runs run the whole suite on
-# Node 22, then smoke-test the built server on Node 18 and 20. The server declares
-# `engines.node: >=18`, but the locked Vitest needs a newer Node, so Vitest runs on Node 22 only.
+# A source or unknown-path PR (a lockfile, for one) also smoke-tests the built server on Node 18 and 20.
+# A release-please PR tests its exact head commit and runs the whole suite on Node 22 and 20, then
+# the smokes on Node 18 and 20. The merge queue, pushes to main, the weekly schedule and manual runs do
+# the same. The server declares `engines.node: >=18`, but the locked Vitest needs Node 20.19 or newer
+# (pnpm-lock.yaml), so Node 18 gets the smoke test only and Node 20 gets the suite and the smoke test.
 name: CI
 
 on:
@@ -63,9 +64,10 @@ jobs:
         run: |
           # Known paths narrow the run; any other changed path, new or unknown, runs the whole suite.
           # --no-renames lists both sides of a rename.
-          scope() { echo "affected=$1" >> "$GITHUB_OUTPUT"; echo "packaging=$2" >> "$GITHUB_OUTPUT"; echo "$3"; }
+          # compat=true also smoke-tests the built server on Node 18 and 20.
+          scope() { printf 'affected=%s\npackaging=%s\ncompat=%s\n' "$1" "$2" "$3" >> "$GITHUB_OUTPUT"; echo "$4"; }
           case "$HEAD_REF" in
-            release-please--*) scope off false "Release PR: running the whole suite."; exit 0 ;;
+            release-please--*) scope off false true "Release PR: running the whole suite and the compatibility checks."; exit 0 ;;
           esac
           changed=$(git diff --name-only --no-renames "$BASE_SHA"...HEAD)
           # Test files Vitest runs (packages/server/vitest.config.ts include), and paths that feed no test.
@@ -74,11 +76,11 @@ jobs:
           source_files='^packages/server/src/.*\.ts$'
           other=$(grep -vE "$test_files|$non_inputs|$source_files" <<< "$changed" || true)
           if [ -n "$other" ]; then
-            scope off false "A changed path feeds tests outside the import graph: running the whole suite."
+            scope off false true "A changed path feeds tests outside the import graph: running the whole suite and the compatibility checks."
           elif grep -qE "$source_files" <<< "$changed"; then
-            scope auto true "Source changed: running the import-affected tests and the packaging tests."
+            scope auto true true "Source changed: running the import-affected tests, the packaging tests and the compatibility checks."
           else
-            scope auto false "Only test files or non-inputs changed: running the tests Vitest --changed selects."
+            scope auto false false "Only test files or non-inputs changed: running the tests Vitest --changed selects."
           fi
 
       - uses: sjors-agentic/ci-workflows/actions/setup-ci@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
@@ -113,13 +115,27 @@ jobs:
           name: vitest-packaging
           affected: "off"
 
-      # The built product on the Node floor and the middle LTS, where Vitest cannot run.
+      # Full runs also run the suite on Node 20, which the locked Vitest and Vite support
+      # (pnpm-lock.yaml); Node 18 cannot run Vitest. Same build, so only the test run repeats.
+      - name: Test @vibe-hero/server on Node 20
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.affected == 'off' }}
+        uses: sjors-agentic/ci-workflows/actions/test@0308ae804508bd405d77868001da64adb1812953 # v3.0.0
+        env:
+          VIBE_HERO_DIST_PREBUILT: "1"
+        with:
+          runner: vitest
+          command: mise exec node@20.20.2 -- pnpm exec vitest run
+          working-directory: packages/server
+          name: vitest-node20
+          affected: "off"
+
+      # The built product on the Node floor and the middle LTS, where a user runs it with npx.
       - name: Smoke-test the built server on Node 18
-        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.compat == 'true' }}
         run: mise exec node@18.20.8 -- node packages/server/scripts/smoke-built-cli.mjs
 
       - name: Smoke-test the built server on Node 20
-        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.compat == 'true' }}
         run: mise exec node@20.20.2 -- node packages/server/scripts/smoke-built-cli.mjs
 
   # The gate job. It fails on a draft PR and unless every job above succeeded.

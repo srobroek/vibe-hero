@@ -2,7 +2,7 @@
  * @file smoke-built-cli.mjs — run the BUILT server on a Node version Vitest cannot run on.
  *
  * The published server declares `engines.node: >=18`, but the locked Vitest and
- * Vite need a newer Node, so the suite runs on one Node only. CI therefore
+ * Vite need Node 20.19 or newer, so Node 18 cannot run the suite. CI therefore
  * builds once and runs this script under Node 18 and 20 with `mise exec`.
  * It exercises the shipped artifact the way `npx` does:
  *

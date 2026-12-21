@@ -17,14 +17,17 @@ safety properties are enforced by
   changed path is a test file Vitest includes (`packages/server/vitest.config.ts`),
   TypeScript under `packages/server/src`, or a known non-input (docs, specs, markdown).
   A source change also runs the packaging tests, which exercise the built `dist/`. Any
-  other path runs the whole suite.
+  other path (a lockfile, for one) runs the whole suite. A source change or any other
+  path also smoke-tests the built server on Node 18 and 20 (the compatibility checks);
+  a PR that changes only test files or known non-inputs skips them.
 - A release-please PR (head branch `release-please--*`) checks out its exact head commit,
-  runs the whole suite and both smokes.
-- Merge queue, `main`, nightly and manual runs run the whole suite, then smoke-test the
-  built server (`packages/server/scripts/smoke-built-cli.mjs`: MCP handshake, `get-offer`
-  and the offline bundled catalog, with the tool count and offer shape the packaging tests
-  assert) on Node 18 and 20. The server declares
-  `engines.node: >=18`, but the locked Vitest needs a newer Node.
+  runs the whole suite on Node 22 and 20, and both smokes.
+- Merge queue, `main`, nightly and manual runs do the same: the whole suite on Node 22,
+  then on Node 20 (same build), then the built-server smoke test
+  (`packages/server/scripts/smoke-built-cli.mjs`: MCP handshake, `get-offer` and the
+  offline bundled catalog, with the tool count and offer shape the packaging tests
+  assert) on Node 18 and 20. The server declares `engines.node: >=18`, but the locked
+  Vitest needs Node 20.19 or newer (`pnpm-lock.yaml`), so Node 18 gets the smoke test only.
 - The required check is `ci-gate / verdict`.
 
 ## `release-please.yml` — release-PR gate (single-package)

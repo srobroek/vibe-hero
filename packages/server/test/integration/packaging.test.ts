@@ -3,7 +3,8 @@
  *
  * Verifies packaging CORRECTNESS against the BUILT + PACKED artifact, not just
  * `src` (FR-019a). The package is built ONCE in `beforeAll` (so the suite is
- * self-contained and order-independent), then three concerns are checked:
+ * self-contained and order-independent; CI that already built this checkout sets
+ * `VIBE_HERO_DIST_PREBUILT=1` to reuse that build), then three concerns are checked:
  *
  *   1. bin dispatch (V2 / FR-002) — spawn the built `dist/cli/index.js`:
  *        - no args         → starts the stdio MCP server; an MCP `initialize` +
@@ -27,6 +28,7 @@
  */
 
 import { spawn, execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -65,6 +67,10 @@ describe("packaging: built + packed artifact (T006 / V1–V3 / FR-019a)", () => 
    * exercised exactly as a real publish would run it.
    */
   beforeAll(async () => {
+    // CI builds this checkout once before Vitest and sets VIBE_HERO_DIST_PREBUILT=1
+    // so the suite does not build it a second time. Without the flag, or without
+    // a built dist, the standalone build below still runs.
+    if (process.env.VIBE_HERO_DIST_PREBUILT === "1" && existsSync(CLI_DIST)) return;
     await execFileAsync("pnpm", ["run", "build"], {
       cwd: PKG_ROOT,
       // Inherit env so pnpm/node resolve from the workspace.

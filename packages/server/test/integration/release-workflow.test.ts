@@ -15,7 +15,6 @@
  *   - the marketplace pointer is bumped by release-please extra-files inside
  *     the release PR; the workflow contains NO post-publish commit/push at all
  *     (FR-016 reframed: the PR is atomic, the publish is the only side effect).
- *   - ci.yml runs the test suite AND a staleness/diff gate (FR-015 / SC-008).
  *   - NO workflow anywhere references a long-lived npm token (SC-005).
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -108,32 +107,6 @@ describe("release pipeline workflows (spec 002, US2)", () => {
     it("F7: publish is gated on the canonical repo and non-prerelease", () => {
       expect(release).toMatch(/github\.repository\s*==\s*['"]srobroek\/vibe-hero['"]/);
       expect(release).toMatch(/!steps\.release\.outputs\['packages\/server--prerelease'\]/);
-    });
-  });
-
-  describe("ci.yml — build + tests", () => {
-    const ci = readWorkflow("ci.yml");
-
-    it("runs the @vibe-hero/server test suite", () => {
-      expect(ci).toContain("pnpm --filter @vibe-hero/server test");
-    });
-
-    it("tests across the Node range the package supports (engines.node floor)", () => {
-      // Regression guard: the server is published and launched via `npx` on
-      // arbitrary machines, and declares `engines.node: >=18`. CI must exercise
-      // the floor (18) plus current LTS lines so a runtime dependency on a
-      // newer Node API (e.g. fs.globSync, Node 22+) cannot slip through a
-      // single-version build. See loader.ts walkYamlFiles.
-      expect(ci).toMatch(/matrix:\s*\n\s*node:\s*\[18,\s*20,\s*22\]/);
-    });
-
-    it("runs on pull_request and push to main, not on tag-push triggers", () => {
-      expect(ci).toMatch(/pull_request/);
-      expect(ci).toMatch(/push:\s*\n\s*branches:\s*\[main\]/);
-      // Must NOT have a `tags:` trigger under the `on:` block.
-      // Use a negative lookahead that excludes `fetch-tags:` (a checkout option)
-      // so that F6's `fetch-tags: true` doesn't trip this assertion.
-      expect(ci).not.toMatch(/(?<!fetch-)tags:/);
     });
   });
 

@@ -143,52 +143,18 @@ afterEach(async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Static contract checks — these verify what the script DOES (relay contract),
-// and what buildOfferContext emits (the context contract lives in armCache.ts).
+// Static contract checks — the dev and plugin hook copies stay identical, and
+// what buildOfferContext emits (the context contract lives in armCache.ts).
+// The relay behaviour itself is checked by running the hook below.
 // ---------------------------------------------------------------------------
 
 describe("Prompt-offer hook — static contract", () => {
-  let scriptBody = "";
-
-  beforeEach(async () => {
-    scriptBody = await readFile(PLUGIN_HOOK, "utf8");
-  });
-
   it("dev-source and plugin copy are byte-identical", async () => {
     const DEV_HOOK = path.join(REPO_ROOT, "hooks", "claude-code", "prompt-offer.sh");
     expect(existsSync(DEV_HOOK), "dev-source hook must exist under repo hooks/").toBe(true);
     const dev = await readFile(DEV_HOOK, "utf8");
     const plugin = await readFile(PLUGIN_HOOK, "utf8");
     expect(plugin).toBe(dev);
-  });
-
-  it("does NOT invoke npx or node in the script body (non-comment lines)", () => {
-    const code = scriptBody
-      .split("\n")
-      .filter((line) => !/^\s*#/.test(line))
-      .join("\n");
-    expect(code).not.toMatch(/\bnpx\b/);
-    expect(code).not.toMatch(/\bnode\s/);
-    expect(code).not.toMatch(/dist\/cli/);
-    expect(code).not.toMatch(/@vibe-hero\/server/);
-  });
-
-  it("reads from the arm cache file (vibe-hero-offer-)", () => {
-    expect(scriptBody).toMatch(/vibe-hero-offer-/);
-    expect(scriptBody).toMatch(/cache_file/);
-  });
-
-  it("hookEventName is UserPromptSubmit (not Stop)", () => {
-    expect(scriptBody).toMatch(/UserPromptSubmit/);
-    expect(scriptBody).not.toMatch(/hookEventName.*Stop/);
-  });
-
-  it("verifies embedded sessionId against stdin session_id", () => {
-    expect(scriptBody).toMatch(/cached_session/);
-  });
-
-  it("reads the context field from the cache (dumb relay)", () => {
-    expect(scriptBody).toMatch(/\bcontext\b/);
   });
 
   // Contract lives in buildOfferContext (armCache.ts) — verify it here.

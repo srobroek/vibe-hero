@@ -1,0 +1,53 @@
+# Local commands. CI runs the same pnpm commands directly (.github/workflows/ci.yml).
+# Shared tasks (setup, lint, lint-changed) come from sjors-agentic/ci-workflows, pinned to v3.0.0.
+version: '3.55'
+
+includes:
+  ci:
+    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/ci.yml?ref=v3.0.0
+    flatten: true
+    excludes: [check, test, test-heavy, ci]
+
+tasks:
+  default:
+    desc: List the tasks.
+    silent: true
+    cmds:
+      - task --list
+
+  install:
+    desc: Install from the lockfile.
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  build:
+    desc: Build @vibe-hero/server (dist/ and the bundled content).
+    cmds:
+      - pnpm --filter @vibe-hero/server build
+
+  check:
+    desc: Type-check @vibe-hero/server.
+    cmds:
+      - pnpm --filter @vibe-hero/server typecheck
+
+  test:
+    desc: "Build, then run the @vibe-hero/server suite against that build. Pass a Vitest filter after --: task test -- test/unit."
+    cmds:
+      - task: build
+      - cmd: pnpm --filter @vibe-hero/server exec vitest run {{.CLI_ARGS}}
+        env:
+          VIBE_HERO_DIST_PREBUILT: '1'
+
+  smoke:
+    desc: Run the built server on Node 18 and 20, which Vitest cannot run on (what the merge queue runs).
+    cmds:
+      - task: build
+      - mise exec node@18.20.8 -- node packages/server/scripts/smoke-built-cli.mjs
+      - mise exec node@20.20.2 -- node packages/server/scripts/smoke-built-cli.mjs
+
+  ci:
+    desc: What CI runs on every PR - hooks, type-check and tests.
+    cmds:
+      - task: lint
+      - task: check
+      - task: test

@@ -1,0 +1,20 @@
+{
+  "limit": 15,
+  "functions": {
+    "packages/server/src/catalog/fetcher.ts::fetchCatalog": 32,
+    "packages/server/src/catalog/fetcher.ts::refreshCatalogCache": 19,
+    "packages/server/src/observation/arming.ts::applyDrainBatch": 30,
+    "packages/server/src/observation/drain.ts::(anonymous)#2": 32,
+    "packages/server/src/observation/offers.ts::triggerMatchesSignal": 20,
+    "packages/server/src/observation/spool.ts::claimSpools": 17,
+    "packages/server/src/schemas/content.ts::refineContentItem": 24,
+    "packages/server/src/tools/dashboard.ts::renderDashboard": 21,
+    "packages/server/src/tools/offers.ts::(anonymous)#3": 25
+  },
+  "grown": [
+    {
+      "reason": "first baseline",
+      "count": 9
+    }
+  ]
+}

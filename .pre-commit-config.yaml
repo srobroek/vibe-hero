@@ -4,6 +4,8 @@
 # or typo-fixing those vendored artifacts only creates drift from upstream
 # (e.g. typos flags hex Build IDs). specs/ holds prose specs that need not pass
 # code hooks.
+# A plain `prek install` installs every hook stage the config uses, hygiene-deps (pre-push) included.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
 exclude: '^(\.specify/|\.claude/|\.agents/|\.codex/|specs/|CLAUDE\.md$|AGENTS\.md$)'
 
 repos:
@@ -60,3 +62,23 @@ repos:
         entry: .pre-commit-hooks/commit-msg-rewrite.sh
         stages: [commit-msg]
         always_run: true
+
+  # Hygiene hooks (ci-workflows presets/prek/hygiene.yaml, v3.7.0): tasks of the shared
+  # taskfiles/hygiene.yml that Taskfile.yml includes. Warn only: HYGIENE_ENFORCE is none there.
+  - repo: local
+    hooks:
+      - id: hygiene-staged
+        name: complexity of the staged functions (new or worse than HEAD)
+        entry: bash -c '[ -n "${CI:-}" ] && exit 0; exec task hygiene:staged'
+        language: system
+        pass_filenames: false
+        files: >-
+          \.(py|rs|go|[cm]?[jt]sx?|java|kt|scala|c|h|cc|cpp|hpp|cs|rb|php|swift|lua)$
+        stages: [pre-commit]
+      - id: hygiene-deps
+        name: dead code and unused dependencies new against the default branch
+        entry: task hygiene:diff "HYGIENE_CHECKS=shear vulture"
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

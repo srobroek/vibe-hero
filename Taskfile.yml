@@ -18,16 +18,16 @@ vars:
 
 includes:
   ci:
-    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/ci.yml?ref=v3.7.0
+    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/ci.yml?ref=v3.8.1
     flatten: true
     excludes: [check, test, test-heavy]
   shell:
-    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/shell.yml?ref=v3.7.0
+    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/shell.yml?ref=v3.8.1
     flatten: true
     # The repository has no tests/shell Bats suite, so the shared test-shell would only fail.
     excludes: [test-shell]
   hygiene:
-    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/hygiene.yml?ref=v3.7.0
+    taskfile: https://github.com/sjors-agentic/ci-workflows.git//taskfiles/hygiene.yml?ref=v3.8.1
     flatten: true
 
 tasks:

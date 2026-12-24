@@ -84,7 +84,7 @@ jobs:
             scope auto false false "Only test files or non-inputs changed: running the tests Vitest --changed selects."
           fi
 
-      - uses: sjors-agentic/ci-workflows/actions/setup-ci@f1a83732a5cf5fa5349ee0bcdf66a12e9eab0215 # v3.8.1
+      - uses: sjors-agentic/ci-workflows/actions/setup-ci@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
         with:
           tools: node pnpm
 
@@ -93,7 +93,7 @@ jobs:
         run: pnpm --filter @vibe-hero/server build
 
       - name: Test @vibe-hero/server
-        uses: sjors-agentic/ci-workflows/actions/test@f1a83732a5cf5fa5349ee0bcdf66a12e9eab0215 # v3.8.1
+        uses: sjors-agentic/ci-workflows/actions/test@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
         env:
           VIBE_HERO_DIST_PREBUILT: "1"
         with:
@@ -106,7 +106,7 @@ jobs:
       # The packaging suite runs the built dist/, which --changed cannot trace through imports.
       - name: Test the built package
         if: ${{ steps.scope.outputs.packaging == 'true' }}
-        uses: sjors-agentic/ci-workflows/actions/test@f1a83732a5cf5fa5349ee0bcdf66a12e9eab0215 # v3.8.1
+        uses: sjors-agentic/ci-workflows/actions/test@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
         env:
           VIBE_HERO_DIST_PREBUILT: "1"
         with:
@@ -120,7 +120,7 @@ jobs:
       # (pnpm-lock.yaml); Node 18 cannot run Vitest. Same build, so only the test run repeats.
       - name: Test @vibe-hero/server on Node 20
         if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.affected == 'off' }}
-        uses: sjors-agentic/ci-workflows/actions/test@f1a83732a5cf5fa5349ee0bcdf66a12e9eab0215 # v3.8.1
+        uses: sjors-agentic/ci-workflows/actions/test@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
         env:
           VIBE_HERO_DIST_PREBUILT: "1"
         with:
@@ -144,7 +144,7 @@ jobs:
     if: ${{ always() }}
     needs: [test]
     permissions: {}
-    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@f1a83732a5cf5fa5349ee0bcdf66a12e9eab0215 # v3.8.1
+    uses: sjors-agentic/ci-workflows/.github/workflows/ci-gate.yml@bf029d5ca3af2b2e0dd1c2a54af19fcd371dbef4 # v3.9.0
     with:
       needs: ${{ toJSON(needs) }}
       plan-adapter: none

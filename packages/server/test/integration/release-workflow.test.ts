@@ -114,7 +114,7 @@ describe("release pipeline workflows (spec 002, US2)", () => {
     const rp = readWorkflow("release-please.yml");
 
     it("uses release-please-action v5", () => {
-      expect(rp).toMatch(/googleapis\/release-please-action@v5/);
+      expect(rp).toMatch(/googleapis\/release-please-action@(v5|[0-9a-f]{40} # v5)/);
     });
 
     it("uses the single-package config + manifest files", () => {
